@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Lab — Physics Sandbox</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="logo">🧪</span>
+      <div>
+        <h1>Gravity Lab</h1>
+        <p class="tagline">A physics sandbox — build it, break it, fling it.</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="grav-label">Gravity: Earth (1400 px/s²)</span>
+      <span id="stats">Objects: 0</span>
+    </div>
+  </header>
+
+  <div id="toolbar">
+    <div class="group">
+      <span class="group-label">Spawn</span>
+      <button data-tool="ball" title="Ball (1)">⚽ Ball</button>
+      <button data-tool="box" title="Box (2)">🧱 Box</button>
+      <button data-tool="plank" title="Plank (3)">🪵 Plank</button>
+      <button data-tool="pendulum" title="Pendulum (7)">🔔 Pendulum</button>
+      <button data-tool="springpair" title="Two balls + spring">🌀 Spring pair</button>
+      <button data-tool="ropepair" title="Two balls + rope">🪢 Rope pair</button>
+    </div>
+    <div class="group">
+      <span class="group-label">Tools</span>
+      <button data-tool="grab" title="Grab &amp; fling (4)">✋ Grab</button>
+      <button data-tool="spring" title="Connect with spring (5)">〰️ Spring</button>
+      <button data-tool="rope" title="Tie with rope (6)">➰ Rope</button>
+      <button data-tool="bomb" title="Explosion (8)">💣 Bomb</button>
+      <button data-tool="erase" title="Erase (0)">🧽 Erase</button>
+    </div>
+    <div class="group">
+      <span class="group-label">Size</span>
+      <input id="size" type="range" min="0.5" max="2" step="0.1" value="1">
+      <span id="size-label">Size ×1.0</span>
+    </div>
+    <div class="group">
+      <button id="btn-pause" title="Space">⏸ Pause</button>
+      <button id="btn-slow" title="Slow motion">🐢 Slow-mo</button>
+      <button id="btn-sound" title="Impact sounds">🔊 Sound</button>
+      <button id="btn-bomb" title="Big central explosion">💥 Big Boom</button>
+      <button id="btn-clear" title="Clear all (C)">🗑 Clear</button>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="hint">Click to drop a ball — drag to throw it.</div>
+  </div>
+
+  <div id="bottombar">
+    <div class="group">
+      <span class="group-label">Gravity</span>
+      <button data-grav="moon">🌙 Moon</button>
+      <button data-grav="earth" class="active">🌍 Earth</button>
+      <button data-grav="jupiter">🪐 Jupiter</button>
+      <button data-grav="zero">🛰 Zero-G</button>
+      <button data-grav="anti">🎈 Anti-G</button>
+    </div>
+    <div class="group">
+      <span class="group-label">Build a scene</span>
+      <button data-preset="tower">🏰 Tower</button>
+      <button data-preset="domino">🎲 Domino run</button>
+      <button data-preset="bridge">🌉 Rope bridge</button>
+      <button data-preset="car">🚗 Spring car</button>
+      <button data-preset="pit">🎱 Ball pit</button>
+      <button data-preset="pendulums">🔔 Pendulums</button>
+      <button data-preset="seesaw">⚖️ Seesaw</button>
+    </div>
+    <span id="scene-note"></span>
+  </div>
+
+  <footer>
+    <span>Keys: 1–8 tools · Space pause · C clear · drag to throw · right tool for the job: Grab flings anything.</span>
+    <span>Gravity Lab — a tiny physics engine in plain JavaScript. No libraries, no network.</span>
+  </footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
