@@ -4,6 +4,7 @@
 
 import { World, makeBody, makeSpring, makeRope, makePin, makeAttractor, makeTarget, WORLD_W, WORLD_H } from './physics.js';
 import { buildChallenge, checkTargetHits, challengeBannerText, saveScene, loadScene, TrailTracker } from './challenges.js';
+import { soundEngine } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -52,21 +53,14 @@ const state = {
 
 const trails = new TrailTracker();
 
-// ---- audio (tiny WebAudio blips, no files) ------------------------------
-let audioCtx = null;
+// ---- audio (WebAudio synth in audio.js, no sound files) ---------------
+// Impact blips come from the sound engine now: pitch falls as hits
+// get harder, so a gentle tap and a tower collapse sound different.
+// The old inline oscillator is gone; audio.js owns every effect.
 function blip(speed) {
-  if (!state.sound || !audioCtx) return;
-  const v = Math.min(0.25, speed / 4000);
-  if (v < 0.02) return;
-  const o = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  o.type = 'sine';
-  o.frequency.value = 180 + Math.random() * 320;
-  g.gain.setValueAtTime(v, audioCtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-  o.connect(g).connect(audioCtx.destination);
-  o.start();
-  o.stop(audioCtx.currentTime + 0.13);
+  if (!state.sound) return;
+  soundEngine.setEnabled(true);
+  soundEngine.playImpact(speed);
 }
 
 // ---- spawning ----------------------------------------------------------
@@ -131,6 +125,11 @@ function setWind(key) {
   if (!w) return;
   world.wind.x = w.x;
   state.windName = w.name;
+  // Gale gets a continuous whoosh while it blows; Calm silences it.
+  if (state.sound) {
+    if (w.x !== 0) soundEngine.startWind(Math.abs(w.x));
+    else soundEngine.stopWind();
+  }
   document.getElementById('wind-label').textContent = `Wind: ${w.name}`;
   document.querySelectorAll('[data-wind]').forEach((el) => el.classList.toggle('active', el.dataset.wind === key));
 }
@@ -315,7 +314,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const p = canvasPos(e);
   state.mouse.down = true;
   state.mouse.x = p.x; state.mouse.y = p.y;
-  if (audioCtx === null && state.sound) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (state.sound) soundEngine.setEnabled(true);
   if (state.tool === 'grab') {
     const b = pickBody(p.x, p.y);
     if (b) {
@@ -328,7 +327,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (state.tool === 'bomb') {
     world.explode(p.x, p.y, 2600, 260);
     state.explosions++;
-    if (audioCtx) { /* boom */ }
+    if (state.sound) soundEngine.playExplosion();
   } else if (state.tool === 'hole') {
     spawnBlackHole(p.x, p.y);
   } else if (state.tool === 'spring' || state.tool === 'rope') {
@@ -395,6 +394,7 @@ window.addEventListener('keydown', (e) => {
 function setTool(t) {
   state.tool = t;
   state.selected = null;
+  soundEngine.playClick();
   document.querySelectorAll('[data-tool]').forEach((el) => el.classList.toggle('active', el.dataset.tool === t));
   document.getElementById('hint').textContent = HINTS[t] || '';
 }
@@ -476,12 +476,14 @@ document.getElementById('btn-slow').addEventListener('click', (e) => {
 });
 document.getElementById('btn-sound').addEventListener('click', (e) => {
   state.sound = !state.sound;
-  if (state.sound && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  soundEngine.setEnabled(state.sound);
+  if (state.sound && world.wind.x !== 0) soundEngine.startWind(Math.abs(world.wind.x));
   e.currentTarget.classList.toggle('active', state.sound);
 });
 document.getElementById('btn-bomb').addEventListener('click', () => {
   world.explode(WORLD_W / 2, WORLD_H / 2, 3200, 420);
   state.explosions++;
+  if (state.sound) soundEngine.playExplosion();
 });
 document.getElementById('size').addEventListener('input', (e) => {
   state.spawnSize = parseFloat(e.target.value);
@@ -725,6 +727,7 @@ function frame(now) {
         state.challengeHits++;
         world.spawnSparks(s.x, s.y, 30, '#facc15');
         world.removeBody(s);
+        if (state.sound) soundEngine.playStar();
         document.getElementById('scene-note').textContent =
           challengeBannerText(state.challengeHits, 3);
       }
@@ -732,6 +735,7 @@ function frame(now) {
     // black holes ate some bodies: count them from the pull readout
     let eaten = 0;
     for (const h of world.attractors) eaten += h.pull;
+    if (eaten > state.swallowed && state.sound) soundEngine.playSwallow();
     state.swallowed = eaten;
   }
   draw();

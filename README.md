@@ -28,6 +28,7 @@ Or open `game/index.html` directly — no build step, no network, no libraries.
 - **Challenge**: one click builds a tower with three gold stars on top and a wrecking ball on a rope — smash all three stars to win.
 - **Save / Load**: keep a scene in the browser and bring it back later.
 - **Motion trails**: fast balls leave a fading golden ribbon so throws read at a glance.
+- **Sound engine**: every effect is synthesized in `game/src/audio.js` — impact blips that fall in pitch as hits get harder, a filtered-noise boom, a two-note chime when a challenge star pops, a downward slide as a black hole swallows a body, and a looping whoosh while Gale wind blows. No sound files, no network.
 - **New scenes**: wrecking ball, black-hole orbit, and a spring catapult that launches balls over a wall.
 
 Demo scenes can be opened directly, e.g. `http://localhost:8080/?scene=bridge` (`tower`, `domino`, `bridge`, `car`, `pit`, `pendulums`, `seesaw`).
@@ -36,6 +37,7 @@ Demo scenes can be opened directly, e.g. `http://localhost:8080/?scene=bridge` (
 
 - `game/src/physics.js` — the engine: Verlet integration, positional collision solving (circle–circle, circle–box, box–box), springs, ropes and pins, fixed timestep with substeps.
 - `game/src/challenges.js` — v2 goals beyond free play: the star-smashing challenge, scene save/load, motion trails.
+- `game/src/audio.js` — v2 sound engine: impact blips, explosion booms, star chimes, black-hole swallows and wind whooshes, all synthesized with WebAudio.
 - `game/src/main.js` — game logic, tools, presets, rendering on Canvas 2D.
 - `game/index.html` + `game/style.css` — the page and toolbar UI.
 - `main.ts` — the make.fun entrypoint: copies `game/` and `screenshots/` to `/output` and writes `dossier.json`.
