@@ -69,6 +69,32 @@ export function makePin(body, x, y, opts = {}) {
   };
 }
 
+// A black hole: a fixed point that pulls every dynamic body toward it.
+// It is not a body — it never collides, it only bends trajectories.
+// strength is the pull at the rim (px/s^2), radius is its reach.
+export function makeAttractor(x, y, opts = {}) {
+  return {
+    kind: 'hole',
+    x, y,
+    strength: opts.strength ?? 260000,
+    radius: opts.radius ?? 420,
+    pull: 0, // live pull readout for the HUD
+  };
+}
+
+// A gold target star for the challenge mode: a static box that pops
+// with sparks when a fast object smashes into it.
+export function makeTarget(x, y, opts = {}) {
+  const b = makeBody({
+    kind: 'box', x, y, w: 46, h: 46,
+    static: true, color: '#facc15', restitution: 0.2,
+    label: opts.label || '★',
+  });
+  b.isTarget = true;
+  b.hit = false;
+  return b;
+}
+
 export class World {
   constructor() {
     this.bodies = [];
@@ -77,12 +103,31 @@ export class World {
     this.airDrag = 0.999;
     this.particles = []; // impact sparks / debris (visual only)
     this.events = []; // {type:'impact', x, y, speed} for sound + sparks
+    this.attractors = []; // black holes: {x, y, strength, radius}
+    this.wind = { x: 0, y: 0 }; // px/s^2, set by the Wind buttons
     this.time = 0;
     this.stepCount = 0;
   }
 
   addBody(b) { this.bodies.push(b); return b; }
   addConstraint(c) { this.constraints.push(c); return c; }
+  addAttractor(a) { this.attractors.push(a); return a; }
+
+  // Pull of every black hole on one body, as an acceleration.
+  // Inverse-square inside the radius, zero outside it.
+  attractorAccel(b) {
+    let ax = 0, ay = 0;
+    for (const h of this.attractors) {
+      const dx = h.x - b.x, dy = h.y - b.y;
+      const d2 = dx * dx + dy * dy;
+      const d = Math.sqrt(d2) || 1;
+      if (d > h.radius || d < 12) continue; // outside reach, or swallowed
+      const f = h.strength / d2;
+      ax += (dx / d) * f;
+      ay += (dy / d) * f;
+    }
+    return { ax, ay };
+  }
 
   removeBody(b) {
     this.bodies = this.bodies.filter((x) => x !== b);
@@ -94,6 +139,22 @@ export class World {
     this.bodies = keep;
     this.constraints = [];
     this.particles = [];
+    this.attractors = [];
+    this.wind.x = 0; this.wind.y = 0;
+  }
+
+  // A body swallowed by a black hole: it spirals in and pops.
+  // Returns true when the body was consumed this step.
+  swallowCheck(b) {
+    for (const h of this.attractors) {
+      const d = Math.hypot(b.x - h.x, b.y - h.y);
+      if (d < 26) {
+        this.spawnSparks(h.x, h.y, 10, '#c084fc');
+        h.pull += 1;
+        return true;
+      }
+    }
+    return false;
   }
 
   applyImpulse(b, ix, iy) {
@@ -149,12 +210,19 @@ export class World {
       if (b.static) continue;
       const vx = (b.x - b.px) * this.airDrag;
       const vy = (b.y - b.py) * this.airDrag;
+      // Wind pushes everything sideways; black holes pull inward.
+      const { ax, ay } = this.attractorAccel(b);
+      const gx = g.x + this.wind.x + ax;
+      const gy = g.y + this.wind.y + ay;
       b.px = b.x; b.py = b.y;
-      b.x += vx + g.x * h * h;
-      b.y += vy + g.y * h * h;
+      b.x += vx + gx * h * h;
+      b.y += vy + gy * h * h;
       b.spin += b.spinV * h;
       b.spinV *= 0.99;
     }
+    // bodies that fell into a black hole are consumed
+    this.bodies = this.bodies.filter((b) => b.static || !this.swallowCheck(b));
+    this.constraints = this.constraints.filter((c) => this.bodies.includes(c.a) && (!c.b || this.bodies.includes(c.b)));
     // constraints (springs / ropes / pins), relaxed twice
     for (let iter = 0; iter < 2; iter++) {
       for (const c of this.constraints) this.solveConstraint(c);

@@ -23,13 +23,19 @@ Or open `game/index.html` directly — no build step, no network, no libraries.
 - **Bomb**: detonate explosions, or hit Big Boom for a central blast.
 - **Gravity**: Moon, Earth, Jupiter, Zero-G, Anti-G — watch the same tower behave five different ways.
 - **Scenes**: one click builds a tower, a domino run, a rope bridge, a spring car, a ball pit, a pendulum row, or a seesaw.
-- **Extras**: slow motion, pause, impact sounds, size slider, live object/FPS counter.
+- **Black hole**: drop a swirling black hole anywhere — it bends every trajectory and swallows what spirals too close.
+- **Wind**: Calm, Breeze or Gale — a sideways push on every body, with visible streaks so you can read it before anything moves.
+- **Challenge**: one click builds a tower with three gold stars on top and a wrecking ball on a rope — smash all three stars to win.
+- **Save / Load**: keep a scene in the browser and bring it back later.
+- **Motion trails**: fast balls leave a fading golden ribbon so throws read at a glance.
+- **New scenes**: wrecking ball, black-hole orbit, and a spring catapult that launches balls over a wall.
 
 Demo scenes can be opened directly, e.g. `http://localhost:8080/?scene=bridge` (`tower`, `domino`, `bridge`, `car`, `pit`, `pendulums`, `seesaw`).
 
 ## How it works
 
 - `game/src/physics.js` — the engine: Verlet integration, positional collision solving (circle–circle, circle–box, box–box), springs, ropes and pins, fixed timestep with substeps.
+- `game/src/challenges.js` — v2 goals beyond free play: the star-smashing challenge, scene save/load, motion trails.
 - `game/src/main.js` — game logic, tools, presets, rendering on Canvas 2D.
 - `game/index.html` + `game/style.css` — the page and toolbar UI.
 - `main.ts` — the make.fun entrypoint: copies `game/` and `screenshots/` to `/output` and writes `dossier.json`.

@@ -31,6 +31,14 @@
       <button data-tool="pendulum" title="Pendulum (7)">🔔 Pendulum</button>
       <button data-tool="springpair" title="Two balls + spring">🌀 Spring pair</button>
       <button data-tool="ropepair" title="Two balls + rope">🪢 Rope pair</button>
+      <button data-tool="hole" title="Black hole (9)">🕳 Black hole</button>
+    </div>
+    <div class="group">
+      <span class="group-label">Wind</span>
+      <button data-wind="calm" class="active">🍃 Calm</button>
+      <button data-wind="breeze">🌬 Breeze ←</button>
+      <button data-wind="gale">💨 Gale →</button>
+      <span id="wind-label">Wind: Calm</span>
     </div>
     <div class="group">
       <span class="group-label">Tools</span>
@@ -50,6 +58,9 @@
       <button id="btn-slow" title="Slow motion">🐢 Slow-mo</button>
       <button id="btn-sound" title="Impact sounds">🔊 Sound</button>
       <button id="btn-bomb" title="Big central explosion">💥 Big Boom</button>
+      <button id="btn-challenge" title="Knock down the tower, smash 3 gold stars">🎯 Challenge</button>
+      <button id="btn-save" title="Save this scene in the browser">💾 Save</button>
+      <button id="btn-load" title="Load the saved scene">📂 Load</button>
       <button id="btn-clear" title="Clear all (C)">🗑 Clear</button>
     </div>
   </div>
@@ -77,13 +88,16 @@
       <button data-preset="pit">🎱 Ball pit</button>
       <button data-preset="pendulums">🔔 Pendulums</button>
       <button data-preset="seesaw">⚖️ Seesaw</button>
+      <button data-preset="wreck">🔨 Wrecking ball</button>
+      <button data-preset="orbit">🪐 Orbit</button>
+      <button data-preset="catapult">🎯 Catapult</button>
     </div>
     <span id="scene-note"></span>
   </div>
 
   <footer>
-    <span>Keys: 1–8 tools · Space pause · C clear · drag to throw · right tool for the job: Grab flings anything.</span>
-    <span>Gravity Lab — a tiny physics engine in plain JavaScript. No libraries, no network.</span>
+    <span>Keys: 1–9 tools · Space pause · C clear · W wind · drag to throw · right tool for the job: Grab flings anything.</span>
+    <span>Gravity Lab v2 — black holes, wind, a star-smashing challenge, save/load. A tiny physics engine in plain JavaScript. No libraries, no network.</span>
   </footer>
 </div>
 <script type="module" src="src/main.js"></script>

@@ -1,8 +1,11 @@
-// Gravity Lab — make.fun entrypoint (program/v1, Node 22).
+// Gravity Lab v2 — make.fun entrypoint (program/v1, Node 22).
 // Copies game/ and screenshots/ into the output directory and writes
 // /output/dossier.json with buildDossier from vendor/makefun-game.ts.
 // Standard library only. Deterministic: same files in, same bytes out.
 // Never deletes anything under the output directory.
+// v2 adds black holes, wind, a star-smashing challenge, scene save/load
+// and motion trails to the game — the entrypoint itself is unchanged
+// apart from this note, so the hand-in stays byte-deterministic.
 
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,7 +35,9 @@ export function main(): void {
     game_max_bytes: 50331648,
   });
   writeFileSync(join(outDir, 'dossier.json'), dossier);
-  console.log(`Gravity Lab handed in: game/ + screenshots/ + dossier.json in ${outDir}`);
+  // v2 hand-in note: the dossier is built from game/ + screenshots/
+  // exactly as v1 did, so a v2 entry stays comparable to v1's gate.
+  console.log(`Gravity Lab v2 handed in: game/ + screenshots/ + dossier.json in ${outDir}`);
 }
 
 main();

@@ -2,7 +2,8 @@
 // Canvas 2D, mouse + keyboard, toolbar tools, presets, demo scenes.
 // No network: everything runs from local files.
 
-import { World, makeBody, makeSpring, makeRope, makePin, WORLD_W, WORLD_H } from './physics.js';
+import { World, makeBody, makeSpring, makeRope, makePin, makeAttractor, makeTarget, WORLD_W, WORLD_H } from './physics.js';
+import { buildChallenge, checkTargetHits, challengeBannerText, saveScene, loadScene, TrailTracker } from './challenges.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -43,7 +44,13 @@ const state = {
   selected: null, // first endpoint for spring/rope tools
   explosions: 0,
   spawned: 0,
+  windName: 'Calm', // 'Calm' | 'Breeze ←' | 'Gale →'
+  challengeStars: [], // gold target stars of the active challenge
+  challengeHits: 0,
+  swallowed: 0, // bodies eaten by black holes
 };
+
+const trails = new TrailTracker();
 
 // ---- audio (tiny WebAudio blips, no files) ------------------------------
 let audioCtx = null;
@@ -101,6 +108,31 @@ function spawnRopePair(x, y) {
   const b = spawnBall(x + 70, y, 18);
   world.addConstraint(makeRope(a, b, { rest: 140 }));
   return [a, b];
+}
+
+// Black hole: a fixed point that bends every trajectory toward it.
+// Anything that spirals within 26 px is swallowed in a purple pop.
+function spawnBlackHole(x, y, opts) {
+  const h = makeAttractor(x, y, opts || { strength: 260000, radius: 420 });
+  world.addAttractor(h);
+  world.spawnSparks(x, y, 14, '#c084fc');
+  return h;
+}
+
+// Wind: a sideways push on every body. Breeze is gentle, Gale shoves
+// light balls across the whole arena; Calm turns it off again.
+const WINDS = {
+  calm: { x: 0, name: 'Calm' },
+  breeze: { x: -260, name: 'Breeze ←' },
+  gale: { x: 620, name: 'Gale →' },
+};
+function setWind(key) {
+  const w = WINDS[key];
+  if (!w) return;
+  world.wind.x = w.x;
+  state.windName = w.name;
+  document.getElementById('wind-label').textContent = `Wind: ${w.name}`;
+  document.querySelectorAll('[data-wind]').forEach((el) => el.classList.toggle('active', el.dataset.wind === key));
 }
 
 function pickBody(x, y) {
@@ -206,7 +238,51 @@ function buildSeesaw() {
   spawnBall(820, 420, 30);
 }
 
-const PRESETS = { tower: buildTower, domino: buildDomino, bridge: buildBridge, car: buildCar, pit: buildPit, pendulums: buildPendulums, seesaw: buildSeesaw };
+// v2 presets: each one shows off a new system at a glance.
+// Wrecking ball: a heavy ball on a rope swings into a brick tower.
+function buildWreck() {
+  buildTower();
+  const bob = spawnBall(180, 300, 40);
+  bob.color = '#1f2937';
+  bob.mass = 6;
+  world.addConstraint(makeRope(bob, { x: 180, y: 90, invMass: 0, static: true }, { rest: 210 }));
+  world.applyImpulse(bob, 900, 0);
+}
+// Orbit: a black hole in the middle, balls flung around it — some
+// settle into orbit, some spiral in and get swallowed.
+// Zero-G here, so the hole is the only gravity: each ball gets the
+// tangential kick of a circular orbit (v = sqrt(strength / r)).
+// The hole is far stronger than a placed one, so orbits are quick
+// enough to see: about one quarter-turn in three seconds.
+function buildOrbit() {
+  setGravity('zero');
+  spawnBlackHole(640, 360, { strength: 3000000, radius: 520 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const r = 170 + (i % 3) * 55;
+    const b = spawnBall(640 + Math.cos(a) * r, 360 + Math.sin(a) * r, 15 + (i % 3) * 4);
+    const v = Math.sqrt(3000000 / r) * 0.9;
+    world.applyImpulse(b, -Math.sin(a) * v, Math.cos(a) * v);
+  }
+}
+// Catapult: a slingshot launcher. A ball is stretched far from its
+// anchor by a spring; the spring snaps it up and over the wall of
+// boxes on the far side. A second ball shows the arc it follows.
+function buildCatapult() {
+  const anchor = makeBody({ kind: 'circle', x: 250, y: 120, r: 8, static: true, color: '#f472b6', collide: false });
+  world.addBody(anchor);
+  const ammo = spawnBall(650, 620, 26);
+  world.addConstraint(makeSpring(ammo, anchor, { rest: 150, stiffness: 0.06 }));
+  const scout = spawnBall(560, 560, 20);
+  world.applyImpulse(scout, 500, -500);
+  // target wall on the far side
+  for (let row = 0; row < 3; row++) {
+    spawnBox(1050, 690 - 28 - row * 56, 54, 54);
+  }
+  return ammo;
+}
+
+const PRESETS = { tower: buildTower, domino: buildDomino, bridge: buildBridge, car: buildCar, pit: buildPit, pendulums: buildPendulums, seesaw: buildSeesaw, wreck: buildWreck, orbit: buildOrbit, catapult: buildCatapult };
 
 const GRAVITIES = {
   moon: { y: 230, name: 'Moon' },
@@ -253,6 +329,8 @@ canvas.addEventListener('pointerdown', (e) => {
     world.explode(p.x, p.y, 2600, 260);
     state.explosions++;
     if (audioCtx) { /* boom */ }
+  } else if (state.tool === 'hole') {
+    spawnBlackHole(p.x, p.y);
   } else if (state.tool === 'spring' || state.tool === 'rope') {
     const b = pickBody(p.x, p.y);
     if (b) {
@@ -305,11 +383,12 @@ canvas.addEventListener('pointerup', (e) => {
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  const map = { '1': 'ball', '2': 'box', '3': 'plank', '4': 'grab', '5': 'spring', '6': 'rope', '7': 'pendulum', '8': 'bomb', '0': 'erase' };
+  const map = { '1': 'ball', '2': 'box', '3': 'plank', '4': 'grab', '5': 'spring', '6': 'rope', '7': 'pendulum', '8': 'bomb', '9': 'hole', '0': 'erase' };
   if (map[k]) setTool(map[k]);
   if (k === ' ') { e.preventDefault(); togglePause(); }
   if (k === 'c') clearDynamic();
   if (k === 'g') cycleGravity();
+  if (k === 'w') cycleWind();
 });
 
 // ---- toolbar wiring ------------------------------------------------------
@@ -330,8 +409,24 @@ const HINTS = {
   springpair: 'Click to spawn two balls joined by a spring.',
   ropepair: 'Click to spawn two balls tied by a rope.',
   bomb: 'Click anywhere to detonate an explosion.',
+  hole: 'Click anywhere to open a black hole — it pulls everything in.',
   erase: 'Click an object to delete it.',
 };
+
+function cycleWind() {
+  const keys = Object.keys(WINDS);
+  const i = keys.findIndex((k) => WINDS[k].name === state.windName);
+  setWind(keys[(i + 1) % keys.length]);
+}
+
+// Challenge: clear the arena, build the tower + stars, and let the
+// player smash them with the wrecking ball (or anything fast).
+function startChallenge() {
+  clearDynamic();
+  state.challengeStars = buildChallenge(world, spawnBox, spawnBall);
+  state.challengeHits = 0;
+  document.getElementById('scene-note').textContent = challengeBannerText(0, state.challengeStars.length);
+}
 
 function togglePause() {
   state.paused = !state.paused;
@@ -340,6 +435,9 @@ function togglePause() {
 function clearDynamic() {
   world.clearDynamic();
   state.selected = null;
+  state.challengeStars = [];
+  state.challengeHits = 0;
+  document.getElementById('scene-note').textContent = '';
 }
 function cycleGravity() {
   const keys = Object.keys(GRAVITIES);
@@ -355,6 +453,23 @@ document.querySelectorAll('[data-preset]').forEach((el) => el.addEventListener('
 }));
 document.getElementById('btn-pause').addEventListener('click', togglePause);
 document.getElementById('btn-clear').addEventListener('click', clearDynamic);
+document.querySelectorAll('[data-wind]').forEach((el) => el.addEventListener('click', () => setWind(el.dataset.wind)));
+document.getElementById('btn-challenge').addEventListener('click', startChallenge);
+document.getElementById('btn-save').addEventListener('click', () => {
+  const n = saveScene(world);
+  document.getElementById('scene-note').textContent = n >= 0 ? `💾 Scene saved — ${n} objects. Load brings it back.` : '💾 Save failed: browser storage is unavailable.';
+});
+document.getElementById('btn-load').addEventListener('click', () => {
+  const n = loadScene(world);
+  if (n > 0) {
+    state.challengeStars = [];
+    document.getElementById('scene-note').textContent = `📂 Scene loaded — ${n} objects restored.`;
+  } else if (n === 0) {
+    document.getElementById('scene-note').textContent = '📂 No saved scene yet — press Save first.';
+  } else {
+    document.getElementById('scene-note').textContent = '📂 Load failed: browser storage is unavailable.';
+  }
+});
 document.getElementById('btn-slow').addEventListener('click', (e) => {
   state.slowmo = !state.slowmo;
   e.currentTarget.classList.toggle('active', state.slowmo);
@@ -374,6 +489,7 @@ document.getElementById('size').addEventListener('input', (e) => {
 });
 setTool('ball');
 setGravity('earth');
+setWind('calm');
 
 // ---- rendering -----------------------------------------------------------
 function roundRect(x, y, w, h, r) {
@@ -433,6 +549,66 @@ function drawBody(b) {
     for (const [sx, sy] of [[-bx, -by], [bx, -by], [-bx, by], [bx, by]]) {
       ctx.beginPath(); ctx.arc(b.x + sx, b.y + sy, 3, 0, Math.PI * 2); ctx.fill();
     }
+    // challenge target star: a big gold ★ so the goal reads at a glance
+    if (b.isTarget && !b.hit) {
+      ctx.fillStyle = '#78350f';
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★', b.x, b.y + 1);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+  ctx.restore();
+}
+
+// A black hole: a dark disc with a glowing purple rim and a spiral
+// that spins faster the closer bodies get — the pull is visible.
+function drawAttractor(h) {
+  const t = world.time * 3;
+  ctx.save();
+  const g = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, 34);
+  g.addColorStop(0, '#000000');
+  g.addColorStop(0.7, '#3b0764');
+  g.addColorStop(1, 'rgba(168,85,247,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(h.x, h.y, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 2.5;
+  for (let arm = 0; arm < 3; arm++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const a = t + arm * (Math.PI * 2 / 3) + i * 0.35;
+      const r = 14 + i * 2.2;
+      const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Wind streaks: faint chevrons drifting across the sky so the player
+// can see which way the wind blows even before anything moves.
+function drawWindStreaks() {
+  if (world.wind.x === 0) return;
+  const dir = Math.sign(world.wind.x);
+  const speed = Math.abs(world.wind.x);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(125,211,252,0.35)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const y = 60 + i * 82;
+    const off = ((world.time * speed * 0.25 + i * 173) % 1400) - 60;
+    const x = dir > 0 ? off : 1340 - off;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dir * 34, y);
+    ctx.moveTo(x + dir * 24, y - 7);
+    ctx.lineTo(x + dir * 34, y);
+    ctx.lineTo(x + dir * 24, y + 7);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -447,6 +623,10 @@ function lighten(hex) {
 
 function draw() {
   drawBackground();
+  drawWindStreaks();
+  trails.update(world.bodies);
+  trails.draw(ctx);
+  for (const h of world.attractors) drawAttractor(h);
   // constraints
   for (const c of world.constraints) {
     if (c.kind === 'pin') {
@@ -538,6 +718,21 @@ function frame(now) {
       blip(ev.speed);
       if (ev.speed > 500) world.spawnSparks(ev.x, ev.y, 4, '#fde68a');
     }
+    // challenge: did anything smash a gold star this frame?
+    if (state.challengeStars.length > 0) {
+      const hits = checkTargetHits(world, state.challengeStars);
+      for (const s of hits) {
+        state.challengeHits++;
+        world.spawnSparks(s.x, s.y, 30, '#facc15');
+        world.removeBody(s);
+        document.getElementById('scene-note').textContent =
+          challengeBannerText(state.challengeHits, 3);
+      }
+    }
+    // black holes ate some bodies: count them from the pull readout
+    let eaten = 0;
+    for (const h of world.attractors) eaten += h.pull;
+    state.swallowed = eaten;
   }
   draw();
   updateStats();
@@ -547,8 +742,10 @@ let statTick = 0;
 function updateStats() {
   if (++statTick % 15 !== 0) return;
   const dyn = world.bodies.filter((b) => !b.static).length;
+  const target = state.challengeStars.length > 0 ? `  •  🎯 Stars: ${state.challengeHits}/3` : '';
+  const holes = world.attractors.length > 0 ? `  •  🕳 Holes: ${world.attractors.length} (ate ${state.swallowed})` : '';
   document.getElementById('stats').textContent =
-    `Objects: ${dyn}  •  Springs/ropes: ${world.constraints.length}  •  FPS: ${Math.round(fps)}  •  Spawned: ${state.spawned}  •  Booms: ${state.explosions}`;
+    `Objects: ${dyn}  •  Springs/ropes: ${world.constraints.length}  •  FPS: ${Math.round(fps)}  •  Spawned: ${state.spawned}  •  Booms: ${state.explosions}  •  Wind: ${state.windName}${target}${holes}`;
 }
 
 // ---- demo scenes from URL (?scene=tower&run=1) --------------------------

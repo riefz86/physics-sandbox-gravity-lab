@@ -91,6 +91,7 @@ input[type="range"] { width: 110px; accent-color: #f59e0b; }
 }
 
 #scene-note { font-size: 13px; color: #fbbf24; }
+#wind-label { font-size: 12px; color: #7dd3fc; min-width: 78px; }
 
 footer {
   display: flex;
